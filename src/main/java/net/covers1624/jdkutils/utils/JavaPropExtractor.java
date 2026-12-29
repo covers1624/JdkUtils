@@ -5,10 +5,7 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.BufferedReader;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStreamReader;
+import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,6 +19,20 @@ public class JavaPropExtractor {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(JavaPropExtractor.class);
     private static final boolean DEBUG = Boolean.getBoolean("net.covers1624.jdkutils.utils.JavaPropExtractor.debug");
+
+    private static @Nullable Path tempDir;
+
+    private synchronized static Path setupTempDir() throws IOException {
+        if (tempDir == null) {
+            tempDir = Files.createTempDirectory("java_prop_extract");
+            // deleteOnExit can only delete empty directories ._.
+            tempDir.toFile().deleteOnExit();
+            tempDir.resolve("PropExtract.class").toFile().deleteOnExit();
+        }
+
+        JavaPropExtractGenerator.writeClass(tempDir);
+        return tempDir;
+    }
 
     /**
      * Attempt to extract the given properties from the given java executable.
@@ -41,8 +52,6 @@ public class JavaPropExtractor {
             return null;
         }
         try {
-            Path tempDir = Files.createTempDirectory("java_prop_extract");
-            JavaPropExtractGenerator.writeClass(tempDir);
             List<String> args = new LinkedList<>(Arrays.asList(
                     executable.toRealPath().toString(),
                     "-Dfile.encoding=UTF8",
@@ -52,7 +61,7 @@ public class JavaPropExtractor {
             ));
             args.addAll(propsToExtract);
             ProcessBuilder builder = new ProcessBuilder()
-                    .directory(tempDir.toFile())
+                    .directory(setupTempDir().toFile())
                     .command(args);
 
             ByteArrayOutputStream os = new ByteArrayOutputStream();

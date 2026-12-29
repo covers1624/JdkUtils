@@ -13,6 +13,7 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Arrays;
 
 import static org.objectweb.asm.Opcodes.*;
 
@@ -79,10 +80,14 @@ public class JavaPropExtractGenerator {
      */
     public static Path writeClass(Path folder) throws IOException {
         Path classFile = folder.resolve("PropExtract.class");
-        Files.createDirectories(classFile.getParent());
-        try (OutputStream os = Files.newOutputStream(classFile)) {
-            os.write(DEFAULT_CLASS_BYTES);
-            os.flush();
+        // Only write the file if it's different.
+        // __Kinda__ pointless, but it saves disk writes and is safer than just trusting it's okay.
+        if (Files.notExists(classFile) || !Arrays.equals(DEFAULT_CLASS_BYTES, Files.readAllBytes(classFile))) {
+            Files.createDirectories(classFile.getParent());
+            try (OutputStream os = Files.newOutputStream(classFile)) {
+                os.write(DEFAULT_CLASS_BYTES);
+                os.flush();
+            }
         }
         return classFile;
     }
